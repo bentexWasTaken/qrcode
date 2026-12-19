@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR-kód Generátor</title>
+    <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter betűtípus -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- QRious könyvtár a megbízható cdnjs CDN-ről -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        /* A canvas éles, reszponzív megjelenítése 240x240px célmérettel */
+        #qr-canvas {
+            width: 240px;
+            height: 240px;
+            max-width: 100%;
+            height: auto;
+            aspect-ratio: 1 / 1;
+            display: block;
+            border-radius: 12px;
+        }
+        .smooth-transition {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between py-8 px-4 sm:px-6 lg:px-8">
+
+    <div class="w-full max-w-5xl mx-auto">
+        <!-- Fejléc -->
+        <header class="text-center mb-8 sm:mb-10">
+            <h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900">
+                QR-kód Generátor
+            </h1>
+            <p class="mt-2.5 text-sm sm:text-base text-slate-500 max-w-xl mx-auto">
+                Írj be bármilyen szöveget vagy webcímet, és a QR-kód azonnal, valós időben elkészül.
+            </p>
+        </header>
+
+        <!-- Kétoszlopos fő elrendezés -->
+        <main class="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8 items-stretch">
+
+            <!-- Bal oldal: Beviteli kártya -->
+            <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 sm:p-8 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between mb-3">
+                        <label for="qr-input" class="block text-sm font-semibold text-slate-800">
+                            Szöveg vagy URL
+                        </label>
+                        <button
+                            id="clear-btn"
+                            type="button"
+                            class="text-xs font-medium text-slate-500 hover:text-red-600 px-2.5 py-1 rounded-lg hover:bg-red-50 smooth-transition cursor-pointer"
+                        >
+                            Törlés
+                        </button>
+                    </div>
+
+                    <textarea
+                        id="qr-input"
+                        rows="7"
+                        placeholder="Írj be egy szöveget vagy URL-t, pl. https://pelda.hu"
+                        class="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-4 py-3.5 text-sm sm:text-base text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-600/10 resize-none smooth-transition"
+                    >https://google.com</textarea>
+                </div>
+
+                <!-- Élő karakterszámláló és segédinfó -->
+                <div class="mt-4 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                    <span>Valós idejű frissítés</span>
+                    <span id="char-count" class="font-medium text-slate-600">0 karakter</span>
+                </div>
+            </section>
+
+            <!-- Jobb oldal: QR-kód előnézet és letöltés -->
+            <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 sm:p-8 flex flex-col items-center justify-center text-center">
+                <!-- QR-kód keret -->
+                <div
+                    id="qr-wrapper"
+                    class="w-full max-w-[272px] aspect-square rounded-2xl border-2 border-solid border-slate-100 bg-white shadow-sm flex items-center justify-center p-4 mb-6 smooth-transition"
+                >
+                    <!-- Látható QR-kód canvas (1024x1024 belső felbontás) -->
+                    <canvas id="qr-canvas"></canvas>
+
+                    <!-- Üres állapot -->
+                    <div id="empty-state" class="hidden flex-col items-center justify-center text-center px-3">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 text-slate-300 mb-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+                            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+                            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+                            <path d="M14 14h3v3h-3z"></path>
+                            <path d="M20 14v3"></path>
+                            <path d="M14 20h7"></path>
+                        </svg>
+                        <p class="text-sm font-medium text-slate-500 leading-snug">
+                            Írj be egy szöveget a QR-kód generálásához
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Letöltés gomb -->
+                <button
+                    id="download-btn"
+                    type="button"
+                    class="w-full max-w-[272px] py-3.5 px-6 rounded-xl bg-slate-900 hover:bg-blue-700 active:bg-blue-800 text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 smooth-transition disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none disabled:cursor-not-allowed cursor-pointer"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                    <span id="download-btn-text">Letöltés (PNG)</span>
+                </button>
+
+                <p id="status-msg" class="text-xs text-slate-400 mt-3 min-h-[1rem]">
+                    1024×1024 px, fehér margóval ellátott PNG
+                </p>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- Lábléc -->
+    <footer class="text-center mt-10 text-xs text-slate-400">
+        Minden adat a böngésződben marad – a QR-kód helyben, az eszközödön készül el.
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const qrInput = document.getElementById('qr-input');
+            const clearBtn = document.getElementById('clear-btn');
+            const charCount = document.getElementById('char-count');
+            const qrWrapper = document.getElementById('qr-wrapper');
+            const qrCanvas = document.getElementById('qr-canvas');
+            const emptyState = document.getElementById('empty-state');
+            const downloadBtn = document.getElementById('download-btn');
+            const downloadBtnText = document.getElementById('download-btn-text');
+            const statusMsg = document.getElementById('status-msg');
+
+            let qrInstance = null;
+            let feedbackTimer = null;
+
+            /**
+             * QRious példány inicializálása biztonságos hibakezeléssel
+             */
+            function initQRious() {
+                try {
+                    if (typeof QRious === 'undefined') {
+                        throw new Error('A QRious könyvtár nem töltődött be.');
+                    }
+                    qrInstance = new QRious({
+                        element: qrCanvas,
+                        value: qrInput.value.trim() || 'https://google.com',
+                        size: 1024,
+                        padding: 64,
+                        background: '#ffffff',
+                        foreground: '#0f172a',
+                        level: 'H'
+                    });
+                } catch (error) {
+                    console.error('QRious inicializálási hiba:', error);
+                    statusMsg.textContent = 'Hiba történt a QR-kód motor betöltésekor.';
+                    statusMsg.classList.remove('text-slate-400');
+                    statusMsg.classList.add('text-red-500');
+                    downloadBtn.disabled = true;
+                }
+            }
+
+            /**
+             * QR-kód és felület valós idejű frissítése
+             */
+            function updateQR() {
+                const rawText = qrInput.value;
+                const trimmedText = rawText.trim();
+
+                // Élő karakterszámláló frissítése
+                charCount.textContent = `${rawText.length} karakter`;
+
+                // Törlés gomb láthatósága
+                clearBtn.classList.toggle('invisible', rawText.length === 0);
+
+                // Üres állapot kezelése
+                if (!trimmedText) {
+                    qrCanvas.classList.add('hidden');
+                    emptyState.classList.remove('hidden');
+                    emptyState.classList.add('flex');
+
+                    qrWrapper.classList.remove('border-solid', 'border-slate-100', 'bg-white', 'shadow-sm');
+                    qrWrapper.classList.add('border-dashed', 'border-slate-200', 'bg-slate-50/70');
+
+                    downloadBtn.disabled = true;
+                    statusMsg.textContent = 'Adj meg szöveget a letöltéshez';
+                    return;
+                }
+
+                // Van szöveg: QR-kód megjelenítése
+                emptyState.classList.add('hidden');
+                emptyState.classList.remove('flex');
+                qrCanvas.classList.remove('hidden');
+
+                qrWrapper.classList.remove('border-dashed', 'border-slate-200', 'bg-slate-50/70');
+                qrWrapper.classList.add('border-solid', 'border-slate-100', 'bg-white', 'shadow-sm');
+
+                try {
+                    if (!qrInstance) {
+                        initQRious();
+                    }
+                    if (qrInstance) {
+                        qrInstance.set({
+                            value: trimmedText,
+                            size: 1024,
+                            padding: 64
+                        });
+                        downloadBtn.disabled = false;
+                        statusMsg.textContent = '1024×1024 px, fehér margóval ellátott PNG';
+                        statusMsg.classList.remove('text-red-500');
+                        statusMsg.classList.add('text-slate-400');
+                    }
+                } catch (error) {
+                    console.error('QR-kód frissítési hiba:', error);
+                    downloadBtn.disabled = true;
+                    statusMsg.textContent = 'Nem sikerült legenerálni a QR-kódot ehhez a szöveghez.';
+                    statusMsg.classList.remove('text-slate-400');
+                    statusMsg.classList.add('text-red-500');
+                }
+            }
+
+            /**
+             * Vizuális visszajelzés sikeres letöltés után
+             */
+            function showSuccessFeedback() {
+                if (feedbackTimer) clearTimeout(feedbackTimer);
+
+                downloadBtnText.textContent = 'Letöltve!';
+                downloadBtn.classList.remove('bg-slate-900', 'hover:bg-blue-700');
+                downloadBtn.classList.add('bg-emerald-600', 'hover:bg-emerald-700');
+
+                feedbackTimer = setTimeout(() => {
+                    downloadBtnText.textContent = 'Letöltés (PNG)';
+                    downloadBtn.classList.remove('bg-emerald-600', 'hover:bg-emerald-700');
+                    downloadBtn.classList.add('bg-slate-900', 'hover:bg-blue-700');
+                }, 2000);
+            }
+
+            /**
+             * QR-kód letöltése PNG formátumban a canvas-ról (toDataURL)
+             */
+            function handleDownload() {
+                if (!qrInput.value.trim() || downloadBtn.disabled) return;
+
+                try {
+                    const dataUrl = qrCanvas.toDataURL('image/png');
+                    const link = document.createElement('a');
+                    link.href = dataUrl;
+                    link.download = 'qr-kod.png';
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+
+                    showSuccessFeedback();
+                } catch (error) {
+                    console.error('Letöltési hiba:', error);
+                    statusMsg.textContent = 'Hiba történt a letöltés során. Próbáld jobb klikkel menteni a képet.';
+                    statusMsg.classList.remove('text-slate-400');
+                    statusMsg.classList.add('text-red-500');
+                }
+            }
+
+            // Eseménykezelők bekötése
+            qrInput.addEventListener('input', updateQR);
+
+            clearBtn.addEventListener('click', () => {
+                qrInput.value = '';
+                qrInput.focus();
+                updateQR();
+            });
+
+            downloadBtn.addEventListener('click', handleDownload);
+
+            // Indítás
+            initQRious();
+            updateQR();
+        });
+    </script>
+</body>
+</html>
