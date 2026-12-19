@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>QR-kód Generátor</title>
-    <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <link rel="icon" type="image/x-icon" href="favicon.ico" />    
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Inter betűtípus -->
@@ -253,16 +253,40 @@
             }
 
             /**
+             * Biztonságos fájlnév generálása a beírt szövegből/URL-ből
+             * (https://, http://, www. eltávolítása, tiltott karakterek cseréje)
+             */
+            function generateSafeFilename(rawText) {
+                let name = rawText.trim();
+                // Protokoll és www. eltávolítása kis- és nagybetű érzéketlenül
+                name = name.replace(/^https?:\/\//i, '');
+                name = name.replace(/^www\./i, '');
+                // Fájlnévben tiltott karakterek és szóközök cseréje kötőjelre
+                name = name.replace(/[\/\\:*?"<>|\s]+/g, '-');
+                // Többszörös kötőjelek összevonása
+                name = name.replace(/-+/g, '-');
+                // Kezdő és záró kötőjelek, pontok eltávolítása
+                name = name.replace(/^[-.]+|[-.]+$/g, '');
+                // Maximális hossz korlátozása 60 karakterre
+                if (name.length > 60) {
+                    name = name.substring(0, 60).replace(/[-.]+$/g, '');
+                }
+                return name ? `${name}.png` : 'qr-kod.png';
+            }
+
+            /**
              * QR-kód letöltése PNG formátumban a canvas-ról (toDataURL)
              */
             function handleDownload() {
-                if (!qrInput.value.trim() || downloadBtn.disabled) return;
+                const text = qrInput.value.trim();
+                if (!text || downloadBtn.disabled) return;
 
                 try {
                     const dataUrl = qrCanvas.toDataURL('image/png');
+                    const filename = generateSafeFilename(text);
                     const link = document.createElement('a');
                     link.href = dataUrl;
-                    link.download = 'qr-kod.png';
+                    link.download = filename;
                     document.body.appendChild(link);
                     link.click();
                     document.body.removeChild(link);
